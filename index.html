@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FoodcastNG — ML Food Price Prediction · Southwest Nigeria</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="model_data.js"></script>
+  <style>
+    :root {
+      --green: #16a34a;
+      --green-light: #dcfce7;
+      --green-dark: #14532d;
+      --amber: #d97706;
+      --amber-light: #fef3c7;
+      --red: #dc2626;
+      --red-light: #fee2e2;
+      --blue: #2563eb;
+      --blue-light: #dbeafe;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-900: #111827;
+      --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.05);
+      --shadow-lg: 0 10px 15px rgba(0,0,0,0.07), 0 4px 6px rgba(0,0,0,0.05);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--gray-50); color: var(--gray-900); min-height: 100vh; }
+
+    /* ── NAV ── */
+    nav {
+      background: var(--green-dark);
+      color: #fff;
+      padding: 0 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: var(--shadow-md);
+    }
+    .nav-brand { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.3px; }
+    .nav-brand span.dot { color: #86efac; font-size: 1.5rem; }
+    .nav-meta { font-size: 0.72rem; color: #86efac; }
+    .nav-badge { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 0.72rem; padding: 4px 10px; border-radius: 999px; }
+
+    /* ── HERO ── */
+    .hero {
+      background: linear-gradient(135deg, var(--green-dark) 0%, #166534 60%, #15803d 100%);
+      color: #fff; padding: 3rem 1.5rem 3.5rem;
+      text-align: center;
+    }
+    .hero h1 { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.5px; margin-bottom: 0.6rem; }
+    .hero p { color: #bbf7d0; font-size: 1rem; max-width: 600px; margin: 0 auto 1.5rem; line-height: 1.6; }
+    .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 1.5rem; }
+    .hero-chip { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); color: #d1fae5; font-size: 0.78rem; padding: 5px 12px; border-radius: 999px; }
+    .hero-stats { display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap; }
+    .hstat { text-align: center; }
+    .hstat-num { font-size: 1.8rem; font-weight: 800; color: #fff; }
+    .hstat-lbl { font-size: 0.72rem; color: #86efac; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ── MAIN LAYOUT ── */
+    main { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+    /* ── SECTION HEADER ── */
+    .sec-header { margin: 2.5rem 0 1rem; }
+    .sec-header h2 { font-size: 1.25rem; font-weight: 700; color: var(--gray-900); }
+    .sec-header p { color: var(--gray-500); font-size: 0.875rem; margin-top: 2px; }
+
+    /* ── COMMODITY SELECTOR ── */
+    .commodity-tabs {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem;
+    }
+    .ctab {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 10px; border: 1.5px solid var(--gray-200);
+      background: #fff; cursor: pointer; transition: all 0.15s; font-size: 0.875rem; font-weight: 500;
+      color: var(--gray-600);
+    }
+    .ctab:hover { border-color: var(--green); color: var(--green); }
+    .ctab.active { background: var(--green); color: #fff; border-color: var(--green); box-shadow: var(--shadow); }
+    .ctab .emoji { font-size: 1.1rem; }
+
+    /* ── CHART PANEL ── */
+    .chart-panel {
+      background: #fff; border-radius: 16px; box-shadow: var(--shadow-md);
+      padding: 1.5rem; margin-bottom: 1.5rem;
+    }
+    .chart-panel-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.2rem; }
+    .chart-title { font-size: 1.1rem; font-weight: 700; color: var(--gray-900); }
+    .chart-subtitle { font-size: 0.8rem; color: var(--gray-500); margin-top: 2px; }
+    .chart-controls { display: flex; gap: 6px; }
+    .cctrl { font-size: 0.78rem; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--gray-200); background: var(--gray-50); cursor: pointer; color: var(--gray-600); font-weight: 500; }
+    .cctrl.active { background: var(--green); color: #fff; border-color: var(--green); }
+    .chart-container { position: relative; height: 320px; }
+
+    /* ── METRIC CARDS ── */
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+    .metric-card {
+      background: #fff; border-radius: 12px; padding: 1.1rem 1.2rem;
+      box-shadow: var(--shadow); border-left: 4px solid transparent;
+    }
+    .metric-card.green { border-color: var(--green); }
+    .metric-card.blue { border-color: var(--blue); }
+    .metric-card.amber { border-color: var(--amber); }
+    .metric-card.red { border-color: var(--red); }
+    .metric-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-500); margin-bottom: 4px; font-weight: 600; }
+    .metric-value { font-size: 1.5rem; font-weight: 800; color: var(--gray-900); }
+    .metric-sub { font-size: 0.75rem; color: var(--gray-500); margin-top: 2px; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-top: 4px; }
+    .badge.up { background: var(--red-light); color: var(--red); }
+    .badge.down { background: var(--green-light); color: var(--green); }
+    .badge.flat { background: var(--amber-light); color: var(--amber); }
+
+    /* ── FORECAST TABLE ── */
+    .forecast-table-wrap { background: #fff; border-radius: 16px; box-shadow: var(--shadow-md); overflow: hidden; margin-bottom: 2rem; }
+    .forecast-table-wrap h3 { padding: 1.1rem 1.4rem 0.8rem; font-size: 1rem; font-weight: 700; border-bottom: 1px solid var(--gray-100); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th { background: var(--gray-50); padding: 10px 14px; text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-500); font-weight: 600; }
+    td { padding: 10px 14px; border-top: 1px solid var(--gray-100); color: var(--gray-700); }
+    tr:hover td { background: var(--gray-50); }
+    .trend-up { color: var(--red); font-weight: 600; }
+    .trend-down { color: var(--green); font-weight: 600; }
+
+    /* ── ALL COMMODITIES OVERVIEW ── */
+    .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 2rem; }
+    .ov-card {
+      background: #fff; border-radius: 14px; box-shadow: var(--shadow); padding: 1.2rem; cursor: pointer;
+      transition: box-shadow 0.15s, transform 0.15s; border: 2px solid transparent;
+    }
+    .ov-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); border-color: var(--green); }
+    .ov-card.selected { border-color: var(--green); background: #f0fdf4; }
+    .ov-card-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .ov-emoji { font-size: 1.8rem; }
+    .ov-name { font-weight: 700; font-size: 1rem; color: var(--gray-900); }
+    .ov-price { font-size: 0.78rem; color: var(--gray-500); }
+    .mini-chart-wrap { height: 60px; }
+
+    /* ── MODEL INFO ── */
+    .model-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 2rem; }
+    .info-card { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 1rem 1.2rem; }
+    .info-card h4 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-500); margin-bottom: 6px; }
+    .info-card p { font-size: 0.875rem; color: var(--gray-700); line-height: 1.5; }
+    .info-card ul { list-style: none; }
+    .info-card ul li { font-size: 0.8rem; color: var(--gray-700); padding: 2px 0; }
+    .info-card ul li::before { content: "•  "; color: var(--green); font-weight: bold; }
+
+    /* ── FOOTER ── */
+    footer { background: var(--green-dark); color: #86efac; text-align: center; padding: 1.2rem; font-size: 0.78rem; }
+    footer strong { color: #fff; }
+
+    /* ── NOTE ── */
+    .note-box { background: var(--amber-light); border: 1px solid #fde68a; border-radius: 10px; padding: 0.8rem 1rem; font-size: 0.8rem; color: #92400e; margin-bottom: 1.5rem; }
+    .note-box strong { color: #78350f; }
+
+    @media (max-width: 600px) {
+      .hero { padding: 2rem 1rem 2.5rem; }
+      .hero-stats { gap: 1.2rem; }
+      .chart-container { height: 240px; }
+      main { padding: 1.2rem 1rem 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <span class="dot">🌽</span>
+    FoodcastNG
+  </div>
+  <div>
+    <span class="nav-meta">ML Food Price Prediction · SW Nigeria</span>
+  </div>
+  <div class="nav-badge">XGBoost Model</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <h1>Food Price Forecasting<br/>Southwest Nigeria</h1>
+  <p>Machine learning predictions for staple food prices across Lagos, Oyo, Ogun, Osun, Ondo &amp; Ekiti States using XGBoost regression on WFP market data.</p>
+  <div class="hero-chips">
+    <span class="hero-chip">🏙️ 6 SW Nigeria States</span>
+    <span class="hero-chip">🌾 6 Commodities</span>
+    <span class="hero-chip">📊 XGBoost Regression</span>
+    <span class="hero-chip">📅 2010–2023 WFP Data</span>
+    <span class="hero-chip">🔮 6-Month Forecast</span>
+  </div>
+  <div class="hero-stats">
+    <div class="hstat"><div class="hstat-num">87K+</div><div class="hstat-lbl">Data Points</div></div>
+    <div class="hstat"><div class="hstat-num">6</div><div class="hstat-lbl">Commodities</div></div>
+    <div class="hstat"><div class="hstat-num">~6%</div><div class="hstat-lbl">Best MAPE</div></div>
+    <div class="hstat"><div class="hstat-num">13yr</div><div class="hstat-lbl">Training Span</div></div>
+  </div>
+</section>
+
+<main>
+
+  <!-- OVERVIEW CARDS -->
+  <div class="sec-header">
+    <h2>📦 All Commodities — Quick Overview</h2>
+    <p>Click any commodity to see detailed forecast and metrics</p>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+
+  <!-- NOTE -->
+  <div class="note-box">
+    <strong>📋 Data Note:</strong> Rice, Beans, Garri, and Yam prices are sourced directly from WFP Nigeria market surveys (2010–2023). Tomato and Spaghetti prices are derived from the WFP rice price index with market-adjusted scaling, as direct WFP coverage for Southwest Nigeria is limited for these commodities. All prices are in Nigerian Naira (NGN) per kg.
+  </div>
+
+  <!-- DETAIL SECTION -->
+  <div class="sec-header">
+    <h2 id="detailTitle">🌾 Rice — Detailed Forecast</h2>
+    <p>Historical prices, XGBoost predictions, and 6-month forecast horizon</p>
+  </div>
+
+  <!-- COMMODITY TABS -->
+  <div class="commodity-tabs" id="commodityTabs"></div>
+
+  <!-- METRICS -->
+  <div class="metric-grid" id="metricsGrid"></div>
+
+  <!-- CHART -->
+  <div class="chart-panel">
+    <div class="chart-panel-header">
+      <div>
+        <div class="chart-title" id="chartTitle">Price History &amp; Forecast</div>
+        <div class="chart-subtitle" id="chartSubtitle">Monthly average price (NGN/kg) — WFP Southwest Nigeria markets</div>
+      </div>
+      <div class="chart-controls">
+        <button class="cctrl active" onclick="setView('all')">All History</button>
+        <button class="cctrl" onclick="setView('3y')">3 Years</button>
+        <button class="cctrl" onclick="setView('1y')">1 Year</button>
+      </div>
+    </div>
+    <div class="chart-container">
+      <canvas id="mainChart"></canvas>
+    </div>
+  </div>
+
+  <!-- FORECAST TABLE -->
+  <div class="forecast-table-wrap">
+    <h3>📅 6-Month Price Forecast (Feb–Jul 2023)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Predicted Price (NGN/kg)</th>
+          <th>Lower Bound</th>
+          <th>Upper Bound</th>
+          <th>Trend vs Current</th>
+        </tr>
+      </thead>
+      <tbody id="forecastTableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- MODEL INFO -->
+  <div class="sec-header">
+    <h2>🤖 Model Information &amp; Methodology</h2>
+    <p>XGBoost-based time series forecasting with lag feature engineering</p>
+  </div>
+  <div class="model-info-grid">
+    <div class="info-card">
+      <h4>Algorithm</h4>
+      <p>Gradient Boosted Decision Trees (XGBoost) — an ensemble learning method using sequential tree fitting with regularization to minimize overfitting on time-series food price data.</p>
+    </div>
+    <div class="info-card">
+      <h4>Feature Engineering</h4>
+      <ul>
+        <li>6-month price lag features (t-1 to t-6)</li>
+        <li>3-month rolling mean</li>
+        <li>Temporal trend index</li>
+        <li>Monthly aggregation from weekly surveys</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h4>Hyperparameters</h4>
+      <ul>
+        <li>n_estimators: 200</li>
+        <li>max_depth: 3</li>
+        <li>learning_rate: 0.05</li>
+        <li>subsample: 0.8</li>
+        <li>random_state: 42</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h4>Data Sources</h4>
+      <ul>
+        <li>WFP Nigeria (via HDX)</li>
+        <li>NBS Food Prices Watch</li>
+        <li>World Bank Microdata</li>
+        <li>2010–2023 coverage</li>
+        <li>Southwest Nigeria markets</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h4>Evaluation Metrics</h4>
+      <ul>
+        <li>RMSE — Root Mean Squared Error</li>
+        <li>MAE — Mean Absolute Error</li>
+        <li>MAPE — Mean Abs % Error</li>
+        <li>R² — Coefficient of Determination</li>
+        <li>80/20 train-test split</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h4>Scope</h4>
+      <ul>
+        <li>6 commodities tracked</li>
+        <li>6 SW Nigeria states</li>
+        <li>Monthly forecast horizon</li>
+        <li>95% confidence intervals</li>
+        <li>BTech FYP · SEN/20/5095</li>
+      </ul>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <strong>FoodcastNG</strong> — Machine Learning for Future Food Price Prediction · Southwest Nigeria<br/>
+  Final Year Project · Software Engineering · Matric No: SEN/20/5095 · Data: WFP Nigeria (HDX) 2023
+</footer>
+
+<script>
+const COMMODITIES = {
+  Rice:      { emoji: '🍚', color: '#16a34a' },
+  Beans:     { emoji: '🫘', color: '#7c3aed' },
+  Garri:     { emoji: '🌾', color: '#d97706' },
+  Yam:       { emoji: '🟤', color: '#b45309' },
+  Tomato:    { emoji: '🍅', color: '#dc2626' },
+  Spaghetti: { emoji: '🍝', color: '#2563eb' },
+};
+
+let currentCommodity = 'Rice';
+let currentView = 'all';
+let mainChartInstance = null;
+let miniCharts = {};
+
+function fmt(n) { return Number(n).toLocaleString('en-NG', {minimumFractionDigits:0, maximumFractionDigits:0}); }
+function pct(a, b) { return ((b-a)/a*100).toFixed(1); }
+
+function renderOverview() {
+  const grid = document.getElementById('overviewGrid');
+  grid.innerHTML = '';
+  for (const [name, meta] of Object.entries(COMMODITIES)) {
+    const d = MODEL_DATA[name];
+    const last = d.last_price;
+    const f6 = d.forecasts[5];
+    const change = pct(last, f6);
+    const isUp = f6 > last;
+    const card = document.createElement('div');
+    card.className = 'ov-card' + (name === currentCommodity ? ' selected' : '');
+    card.id = 'ovcard-' + name;
+    card.onclick = () => selectCommodity(name);
+    card.innerHTML = `
+      <div class="ov-card-top">
+        <span class="ov-emoji">${meta.emoji}</span>
+        <div>
+          <div class="ov-name">${name}</div>
+          <div class="ov-price">Last: ₦${fmt(last)}/kg · ${d.last_date}</div>
+        </div>
+      </div>
+      <canvas id="mini-${name}" height="60"></canvas>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+        <span style="font-size:0.78rem;color:#6b7280;">6m forecast: <strong>₦${fmt(f6)}/kg</strong></span>
+        <span class="badge ${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(change)}%</span>
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+  // Render mini charts after DOM
+  setTimeout(() => {
+    for (const [name, meta] of Object.entries(COMMODITIES)) {
+      const d = MODEL_DATA[name];
+      const ctx = document.getElementById('mini-' + name);
+      if (!ctx) continue;
+      const histDates = d.historical_dates.slice(-24);
+      const histPrices = d.historical_prices.slice(-24);
+      const forecastDates = d.forecast_dates;
+      const forecastPrices = d.forecasts;
+      if (miniCharts[name]) miniCharts[name].destroy();
+      miniCharts[name] = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [...histDates, ...forecastDates],
+          datasets: [
+            { data: [...histPrices, ...Array(forecastDates.length).fill(null)], borderColor: meta.color, borderWidth: 1.5, pointRadius: 0, tension: 0.4 },
+            { data: [...Array(histDates.length).fill(null), histPrices[histPrices.length-1], ...forecastPrices], borderColor: meta.color, borderWidth: 1.5, borderDash: [4,3], pointRadius: 0, tension: 0.4, backgroundColor: meta.color + '18' }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } }, animation: { duration: 400 } }
+      });
+    }
+  }, 50);
+}
+
+function selectCommodity(name) {
+  currentCommodity = name;
+  document.querySelectorAll('.ctab').forEach(t => t.classList.toggle('active', t.dataset.comm === name));
+  document.querySelectorAll('.ov-card').forEach(c => c.classList.toggle('selected', c.id === 'ovcard-' + name));
+  document.getElementById('detailTitle').textContent = COMMODITIES[name].emoji + ' ' + name + ' — Detailed Forecast';
+  renderMetrics(name);
+  renderMainChart(name);
+  renderForecastTable(name);
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('commodityTabs');
+  tabs.innerHTML = '';
+  for (const [name, meta] of Object.entries(COMMODITIES)) {
+    const btn = document.createElement('button');
+    btn.className = 'ctab' + (name === currentCommodity ? ' active' : '');
+    btn.dataset.comm = name;
+    btn.innerHTML = `<span class="emoji">${meta.emoji}</span> ${name}`;
+    btn.onclick = () => selectCommodity(name);
+    tabs.appendChild(btn);
+  }
+}
+
+function renderMetrics(name) {
+  const d = MODEL_DATA[name];
+  const last = d.last_price;
+  const f1 = d.forecasts[0];
+  const f6 = d.forecasts[5];
+  const change6 = pct(last, f6);
+  const isUp = f6 > last;
+  const grid = document.getElementById('metricsGrid');
+  grid.innerHTML = `
+    <div class="metric-card green">
+      <div class="metric-label">Current Price</div>
+      <div class="metric-value">₦${fmt(last)}</div>
+      <div class="metric-sub">per kg · ${d.last_date}</div>
+    </div>
+    <div class="metric-card blue">
+      <div class="metric-label">1-Month Forecast</div>
+      <div class="metric-value">₦${fmt(f1)}</div>
+      <div class="metric-sub">per kg · ${d.forecast_dates[0]}</div>
+    </div>
+    <div class="metric-card ${isUp ? 'red' : 'green'}">
+      <div class="metric-label">6-Month Forecast</div>
+      <div class="metric-value">₦${fmt(f6)}</div>
+      <div class="metric-sub">per kg · ${d.forecast_dates[5]}</div>
+      <span class="badge ${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(change6)}%</span>
+    </div>
+    <div class="metric-card amber">
+      <div class="metric-label">Model MAPE</div>
+      <div class="metric-value">${d.mape}%</div>
+      <div class="metric-sub">Mean Abs % Error (test set)</div>
+    </div>
+    <div class="metric-card blue">
+      <div class="metric-label">RMSE</div>
+      <div class="metric-value">₦${fmt(d.rmse)}</div>
+      <div class="metric-sub">Root Mean Squared Error</div>
+    </div>
+    <div class="metric-card green">
+      <div class="metric-label">MAE</div>
+      <div class="metric-value">₦${fmt(d.mae)}</div>
+      <div class="metric-sub">Mean Absolute Error</div>
+    </div>
+  `;
+}
+
+function setView(v) {
+  currentView = v;
+  document.querySelectorAll('.cctrl').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderMainChart(currentCommodity);
+}
+
+function renderMainChart(name) {
+  const d = MODEL_DATA[name];
+  const meta = COMMODITIES[name];
+  let histDates = d.historical_dates;
+  let histPrices = d.historical_prices;
+
+  if (currentView === '3y') {
+    histDates = histDates.slice(-36);
+    histPrices = histPrices.slice(-36);
+  } else if (currentView === '1y') {
+    histDates = histDates.slice(-12);
+    histPrices = histPrices.slice(-12);
+  }
+
+  const labels = [...histDates, ...d.forecast_dates];
+  const histData = [...histPrices, ...Array(d.forecast_dates.length).fill(null)];
+  const forecastData = [...Array(histDates.length - 1).fill(null), histPrices[histPrices.length-1], ...d.forecasts];
+  const upperData = [...Array(histDates.length - 1).fill(null), histPrices[histPrices.length-1], ...d.forecast_upper];
+  const lowerData = [...Array(histDates.length - 1).fill(null), histPrices[histPrices.length-1], ...d.forecast_lower];
+
+  document.getElementById('chartTitle').textContent = `${name} — Price History & 6-Month Forecast`;
+
+  const ctx = document.getElementById('mainChart');
+  if (mainChartInstance) mainChartInstance.destroy();
+  mainChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Historical Price',
+          data: histData,
+          borderColor: meta.color,
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.3,
+          order: 2
+        },
+        {
+          label: 'XGBoost Forecast',
+          data: forecastData,
+          borderColor: meta.color,
+          backgroundColor: meta.color + '25',
+          borderWidth: 2.5,
+          borderDash: [6,4],
+          pointRadius: 4,
+          pointBackgroundColor: meta.color,
+          tension: 0.3,
+          fill: false,
+          order: 1
+        },
+        {
+          label: 'Upper Bound (95% CI)',
+          data: upperData,
+          borderColor: meta.color + '50',
+          backgroundColor: meta.color + '12',
+          borderWidth: 1,
+          borderDash: [3,3],
+          pointRadius: 0,
+          fill: '+1',
+          tension: 0.3,
+          order: 3
+        },
+        {
+          label: 'Lower Bound (95% CI)',
+          data: lowerData,
+          borderColor: meta.color + '50',
+          backgroundColor: 'transparent',
+          borderWidth: 1,
+          borderDash: [3,3],
+          pointRadius: 0,
+          tension: 0.3,
+          order: 3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.dataset.label}: ₦${fmt(ctx.parsed.y)}/kg`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#f1f5f9' },
+          ticks: { maxTicksLimit: 12, font: { size: 11 }, color: '#6b7280' }
+        },
+        y: {
+          grid: { color: '#f1f5f9' },
+          ticks: {
+            font: { size: 11 }, color: '#6b7280',
+            callback: v => '₦' + fmt(v)
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderForecastTable(name) {
+  const d = MODEL_DATA[name];
+  const last = d.last_price;
+  const tbody = document.getElementById('forecastTableBody');
+  tbody.innerHTML = '';
+  d.forecast_dates.forEach((date, i) => {
+    const price = d.forecasts[i];
+    const lower = d.forecast_lower[i];
+    const upper = d.forecast_upper[i];
+    const change = pct(last, price);
+    const isUp = price > last;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${date}</strong></td>
+      <td>₦${fmt(price)}</td>
+      <td>₦${fmt(lower)}</td>
+      <td>₦${fmt(upper)}</td>
+      <td class="${isUp ? 'trend-up' : 'trend-down'}">${isUp ? '▲' : '▼'} ${Math.abs(change)}%</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Init
+renderTabs();
+renderOverview();
+renderMetrics(currentCommodity);
+renderMainChart(currentCommodity);
+renderForecastTable(currentCommodity);
+</script>
+</body>
+</html>
